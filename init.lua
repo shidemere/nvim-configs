@@ -1,5 +1,9 @@
 vim.opt.number = true
 vim.opt.relativenumber = true
+vim.opt.tabstop = 4      -- Number of visual spaces per TAB
+vim.opt.softtabstop = 4  -- Number of spaces in tab when editing
+vim.opt.shiftwidth = 4   -- Number of spaces to use for autoindent
+vim.opt.expandtab = true -- Tabs are spaces
 local lazypath = vim.fn.stdpath("data") .. "/lazy/lazy.nvim"
 if not (vim.uv or vim.loop).fs_stat(lazypath) then
 	local lazyrepo = "https://github.com/folke/lazy.nvim.git"
@@ -52,6 +56,45 @@ local function close_buffer(buf)
 end
 
 local plugins = {
+	{
+		"windwp/nvim-autopairs",
+		event = "InsertEnter",
+		opts = {},
+	},
+	{
+		"hrsh7th/nvim-cmp",
+		event = "InsertEnter",
+		dependencies = {
+			"hrsh7th/cmp-nvim-lsp",
+			"hrsh7th/cmp-buffer",
+			"hrsh7th/cmp-path",
+			"windwp/nvim-autopairs",
+		},
+		config = function()
+			local cmp = require("cmp")
+			cmp.setup({
+				snippet = {
+					expand = function(args)
+						vim.snippet.expand(args.body)
+					end,
+				},
+				mapping = cmp.mapping.preset.insert({
+					["<C-Space>"] = cmp.mapping.complete(),
+					["<C-n>"] = cmp.mapping.select_next_item(),
+					["<C-p>"] = cmp.mapping.select_prev_item(),
+					["<C-e>"] = cmp.mapping.abort(),
+					["<CR>"] = cmp.mapping.confirm({ select = false }),
+				}),
+				sources = cmp.config.sources({
+					{ name = "nvim_lsp" },
+					{ name = "path" },
+				}, {
+					{ name = "buffer" },
+				}),
+			})
+			cmp.event:on("confirm_done", require("nvim-autopairs.completion.cmp").on_confirm_done())
+		end,
+	},
 	{ "bluz71/vim-moonfly-colors", name = "moonfly", lazy = false, priority = 1000 },
 	{ "catppuccin/nvim", name = "catppuccin", priority = 1000 },
 	{
@@ -134,7 +177,14 @@ local plugins = {
 		dependencies = {
 			{ "mason-org/mason.nvim", opts = {} },
 			"neovim/nvim-lspconfig",
+			"hrsh7th/cmp-nvim-lsp",
 		},
+		config = function(_, opts)
+			vim.lsp.config("*", {
+				capabilities = require("cmp_nvim_lsp").default_capabilities(),
+			})
+			require("mason-lspconfig").setup(opts)
+		end,
 	},
 	{
 		"MeanderingProgrammer/render-markdown.nvim",
@@ -277,6 +327,30 @@ telescope.setup({
 telescope.load_extension("ui-select")
 
 local map = vim.keymap.set
+
+vim.diagnostic.config({
+	virtual_text = { source = "if_many" },
+	signs = true,
+	underline = true,
+	update_in_insert = false,
+	severity_sort = true,
+	float = { border = "rounded", source = true },
+})
+
+map("n", "gl", function()
+	vim.diagnostic.open_float(nil, { scope = "line" })
+end, { desc = "Show line diagnostics" })
+map("n", "<leader>cd", function()
+	vim.diagnostic.open_float(nil, { scope = "line" })
+end, { desc = "Show line diagnostics" })
+map("n", "[d", function()
+	vim.diagnostic.jump({ count = -1, float = true })
+end, { desc = "Previous diagnostic" })
+map("n", "]d", function()
+	vim.diagnostic.jump({ count = 1, float = true })
+end, { desc = "Next diagnostic" })
+map("n", "<leader>xx", builtin.diagnostics, { desc = "Search workspace diagnostics" })
+map("n", "<leader>xq", vim.diagnostic.setqflist, { desc = "Diagnostics in quickfix" })
 
 for _, dir in ipairs({ "h", "j", "k", "l" }) do
 	map({ "n", "t" }, "<C-" .. dir .. ">", "<Cmd>wincmd " .. dir .. "<CR>")
